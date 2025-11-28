@@ -1,0 +1,417 @@
+﻿@{
+    Layout = "~/Views/Shared/_LayoutAdmin.cshtml";
+    ViewBag.Title = "Quản lý sản phẩm";
+}
+
+<style>
+    .product-image {
+        max-width: 80px;
+        max-height: 80px;
+        object-fit: cover;
+    }
+
+    .btn-action {
+        margin: 2px;
+    }
+
+    .table td {
+        vertical-align: middle;
+    }
+
+    .preview-image {
+        max-width: 100%;
+        max-height: 250px;
+        object-fit: contain;
+    }
+</style>
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-box"></i> Quản lý sản phẩm</h2>
+        <button class="btn btn-success" onclick="openAddModal()">
+            <i class="fas fa-plus"></i> Thêm sản phẩm mới
+        </button>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="card shadow">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle" id="tblProducts">
+                    <thead class="table-dark">
+                        <tr>
+                            <th width="50">ID</th>
+                            <th width="100">Ảnh</th>
+                            <th>Tên sản phẩm</th>
+                            <th width="120">Giá</th>
+                            <th width="100">Số lượng</th>
+                            <th width="150">Loại</th>
+                            <th width="140">Hành động</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productList">
+                        <tr>
+                            <td colspan="7" class="text-center">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Đang tải...</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Thêm sản phẩm -->
+<div class="modal fade" id="modalAddProduct" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-plus-circle"></i> Thêm sản phẩm mới</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="frmAddProduct" enctype="multipart/form-data">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label class="form-label">Tên sản phẩm <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="txtAddTenSP" required>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Giá (VNĐ) <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="txtAddGia" min="0" value="0" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Số lượng <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="txtAddSoLuong" min="0" value="0" required>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Loại sản phẩm</label>
+                                <select class="form-select" id="ddlAddMaLoai">
+                                    <option value="">-- Chọn loại --</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Mô tả</label>
+                                <textarea class="form-control" id="txtAddMoTa" rows="3"></textarea>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Ảnh sản phẩm</label>
+                                <input type="file" class="form-control mb-2" id="fileAddImage" accept="image/*">
+                                <small class="text-muted">Chấp nhận: jpg, jpeg, png, gif (tối đa 5MB)</small>
+                                <div class="text-center mt-3">
+                                    <img id="imgAddPreview" src="~/Content/HinhAnhSP/default.jpg" class="img-thumbnail preview-image" alt="Preview">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-success" onclick="addProduct()">
+                    <i class="fas fa-save"></i> Thêm sản phẩm
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Sửa sản phẩm -->
+<div class="modal fade" id="modalEditProduct" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title" id="modalEditTitle"><i class="fas fa-edit"></i> Sửa sản phẩm</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="frmEditProduct">
+                    <input type="hidden" id="editProductId">
+                    <input type="hidden" id="editCurrentImage">
+
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label class="form-label">Tên sản phẩm <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="txtEditTenSP" required>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Giá (VNĐ) <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="txtEditGia" min="0" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Số lượng <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="txtEditSoLuong" min="0" required>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Loại sản phẩm</label>
+                                <select class="form-select" id="ddlEditMaLoai">
+                                    <option value="">-- Chọn loại --</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Mô tả</label>
+                                <textarea class="form-control" id="txtEditMoTa" rows="3"></textarea>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Ảnh hiện tại</label>
+                                <div class="text-center">
+                                    <img id="imgEditPreview" src="~/Content/HinhAnhSP/default.jpg" class="img-thumbnail preview-image" alt="Preview">
+                                </div>
+                                <small class="text-muted">Chỉ xem, không thể đổi ảnh khi sửa.</small>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                <button type="button" class="btn btn-warning" onclick="saveProduct()">
+                    <i class="fas fa-save"></i> Cập nhật
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script>
+    const API_BASE = '@Url.Content("~/api/Product")';
+    const UPLOAD_URL = '@Url.Action("UploadImage", "Admin")';
+    let categories = [];
+
+    $(document).ready(function () {
+        loadCategories();
+        loadProducts();
+
+        // Preview ảnh khi chọn file
+        $('#fileAddImage').on('change', function() {
+            const file = this.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    $('#imgAddPreview').attr('src', e.target.result);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+    });
+
+    function loadCategories() {
+        $.get(API_BASE + '/Categories')
+            .done(function (data) {
+                categories = data;
+                let options = '<option value="">-- Chọn loại --</option>';
+                data.forEach(cat => options += `<option value="${cat.MaLoai}">${cat.TenLoai}</option>`);
+                $('#ddlAddMaLoai, #ddlEditMaLoai').html(options);
+            })
+            .fail(function () { console.error('Không thể tải danh mục'); });
+    }
+
+    function loadProducts() {
+        $.get(API_BASE)
+            .done(function (data) { renderProducts(data); })
+            .fail(function () { $('#productList').html('<tr><td colspan="7" class="text-center text-danger">Lỗi tải dữ liệu!</td></tr>'); });
+    }
+
+    function renderProducts(products) {
+        if (!products || products.length === 0) {
+            $('#productList').html('<tr><td colspan="7" class="text-center text-muted">Chưa có sản phẩm nào</td></tr>');
+            return;
+        }
+        let html = '';
+        products.forEach(p => {
+            const imgSrc = p.Anh ? '@Url.Content("~/Content/HinhAnhSP/")' + p.Anh : '@Url.Content("~/Content/HinhAnhSP/default.jpg")';
+            html += `
+                <tr>
+                    <td class="text-center">${p.MaSP}</td>
+                    <td class="text-center">
+                        <img src="${imgSrc}" class="product-image img-thumbnail" alt="${p.TenSP}" onerror="this.src='@Url.Content("~/Content/HinhAnhSP/default.jpg")'">
+                    </td>
+                    <td><strong>${p.TenSP}</strong></td>
+                    <td class="text-end text-danger fw-bold">${formatCurrency(p.Gia)}</td>
+                    <td class="text-center">${p.SoLuong || 0}</td>
+                    <td>${p.TenLoai || '<em class="text-muted">Chưa phân loại</em>'}</td>
+                    <td class="text-center">
+                        <button class="btn btn-sm btn-warning btn-action" onclick="openEditModal(${p.MaSP})" title="Sửa"><i class="fas fa-edit"></i></button>
+                        <button class="btn btn-sm btn-danger btn-action" onclick="deleteProduct(${p.MaSP}, '${escapeHtml(p.TenSP)}')" title="Xóa"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>`;
+        });
+        $('#productList').html(html);
+    }
+
+    function escapeHtml(text) { return text ? text.replace(/'/g, "\\'") : ''; }
+    function formatCurrency(v) { if (!v) return '0 đ'; return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(v); }
+
+    // Mở modal thêm sản phẩm
+    function openAddModal() {
+        $('#frmAddProduct')[0].reset();
+        $('#imgAddPreview').attr('src', '@Url.Content("~/Content/HinhAnhSP/default.jpg")');
+        $('#modalAddProduct').modal('show');
+    }
+
+    // Thêm sản phẩm mới
+    function addProduct() {
+        const tenSP = $('#txtAddTenSP').val().trim();
+        const gia = parseFloat($('#txtAddGia').val());
+        const soLuong = parseInt($('#txtAddSoLuong').val());
+        const maLoai = $('#ddlAddMaLoai').val();
+        const moTa = $('#txtAddMoTa').val();
+        const fileInput = $('#fileAddImage')[0];
+
+        if (!tenSP) {
+            alert('Vui lòng nhập tên sản phẩm!');
+            return;
+        }
+
+        if (fileInput.files.length > 0) {
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            $.ajax({
+                url: UPLOAD_URL,
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(uploadRes) {
+                    if (uploadRes.success) {
+                        createProductWithImage(tenSP, gia, soLuong, maLoai, moTa, uploadRes.fileName);
+                    } else {
+                        alert('Lỗi upload ảnh: ' + uploadRes.message);
+                    }
+                },
+                error: function() {
+                    alert('Lỗi kết nối khi upload ảnh!');
+                }
+            });
+        } else {
+            createProductWithImage(tenSP, gia, soLuong, maLoai, moTa, 'default.jpg');
+        }
+    }
+
+    function createProductWithImage(tenSP, gia, soLuong, maLoai, moTa, anhFileName) {
+        const data = {
+            TenSP: tenSP,
+            Gia: gia,
+            SoLuong: soLuong,
+            MaLoai: maLoai ? parseInt(maLoai) : null,
+            MoTa: moTa,
+            Anh: anhFileName
+        };
+
+        $.ajax({
+            url: API_BASE,
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(data),
+            success: function(res) {
+                if (res.success) {
+                    alert(res.message || 'Thêm sản phẩm thành công!');
+                    $('#modalAddProduct').modal('hide');
+                    loadProducts();
+                } else {
+                    alert('Lỗi: ' + (res.message || 'Không thể thêm sản phẩm'));
+                }
+            },
+            error: function() {
+                alert('Lỗi kết nối server khi tạo sản phẩm!');
+            }
+        });
+    }
+
+    // Mở modal sửa sản phẩm
+    function openEditModal(id) {
+        $.get(API_BASE + '/' + id)
+            .done(function (p) {
+                $('#modalEditTitle').text('Sửa sản phẩm #' + p.MaSP);
+                $('#editProductId').val(p.MaSP);
+                $('#txtEditTenSP').val(p.TenSP);
+                $('#txtEditGia').val(p.Gia);
+                $('#txtEditSoLuong').val(p.SoLuong);
+                $('#ddlEditMaLoai').val(p.MaLoai || '');
+                $('#txtEditMoTa').val(p.MoTa);
+                $('#editCurrentImage').val(p.Anh);
+                const imgSrc = p.Anh ? '@Url.Content("~/Content/HinhAnhSP/")' + p.Anh : '@Url.Content("~/Content/HinhAnhSP/default.jpg")';
+                $('#imgEditPreview').attr('src', imgSrc);
+                $('#modalEditProduct').modal('show');
+            })
+            .fail(function () { alert('Không thể tải thông tin sản phẩm!'); });
+    }
+
+    // Cập nhật sản phẩm
+    function saveProduct() {
+        const id = $('#editProductId').val();
+        const data = {
+            MaSP: parseInt(id),
+            TenSP: $('#txtEditTenSP').val(),
+            Gia: parseFloat($('#txtEditGia').val()),
+            SoLuong: parseInt($('#txtEditSoLuong').val()),
+            MaLoai: $('#ddlEditMaLoai').val() ? parseInt($('#ddlEditMaLoai').val()) : null,
+            MoTa: $('#txtEditMoTa').val(),
+            Anh: $('#editCurrentImage').val() || 'default.jpg'
+        };
+        $.ajax({
+            url: API_BASE + '/' + id,
+            type: 'PUT',
+            contentType: 'application/json',
+            data: JSON.stringify(data)
+        })
+            .done(function (res) {
+                if (res.success !== false) {
+                    alert(res.message || 'Cập nhật thành công!');
+                    $('#modalEditProduct').modal('hide');
+                    loadProducts();
+                } else {
+                    alert('Lỗi: ' + res.message);
+                }
+            })
+            .fail(function () { alert('Lỗi kết nối server!'); });
+    }
+
+    // Xóa sản phẩm
+    function deleteProduct(id, name) {
+        if (!confirm(`Bạn có chắc muốn xóa sản phẩm "${name}"?`)) return;
+        $.ajax({ url: API_BASE + '/' + id, type: 'DELETE' })
+            .done(function (res) {
+                if (res.success) {
+                    alert(res.message);
+                    loadProducts();
+                } else {
+                    alert('Lỗi: ' + res.message);
+                }
+            })
+            .fail(function () { alert('Lỗi kết nối server!'); });
+    }
+    </script>
+}
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
